@@ -1,0 +1,35 @@
+{
+  "name": "m12-e2e",
+  "version": "1.0.0",
+  "description": "End-to-end tests for the M12 (2012 Mahindians) site",
+  "directories": {
+    "doc": "doc"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:visibility": "playwright test --grep @visibility",
+    "test:payments": "playwright test --grep @payments",
+    "test:no-payments": "playwright test --grep-invert @payments",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rajitha93725/M12.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/rajitha93725/M12/issues"
+  },
+  "homepage": "https://github.com/rajitha93725/M12#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^22.9.0",
+    "dotenv": "^16.4.5",
+    "typescript": "^5.6.3"
+  },
+  "private": true
+}
