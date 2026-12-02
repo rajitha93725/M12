@@ -128,25 +128,45 @@ export async function deleteJob(admin: Page, title: string) {
 
 // ---------- Committee ----------
 
-export async function addCommitteeMember(admin: Page, memberOption: string, designation: string) {
+/** Picks the directory member whose dropdown entry contains `memberEmail` (labels are "<Full name> (<email>)"). */
+export async function addCommitteeMember(admin: Page, memberEmail: string, designation: string) {
   await adminAt(admin, 'Committee CMS');
   await admin.getByRole('button', { name: /add committee member/i }).click();
   const m = modal(admin);
   await m.locator('select').nth(0).selectOption({ index: 1 }); // current term
-  await m.locator('select').nth(1).selectOption({ label: memberOption });
+  const memberSelect = m.locator('select').nth(1);
+  const labels = await memberSelect.locator('option').allTextContents();
+  const label = labels.find((l) => l.includes(`(${memberEmail})`));
+  if (!label) throw new Error(`${memberEmail} is not in the committee member dropdown: ${labels.join(' | ')}`);
+  await memberSelect.selectOption({ label });
   await m.getByPlaceholder('e.g. President, Secretary').fill(designation);
   await m.getByPlaceholder('0, 1, 2...').fill('99');
   await m.getByRole('button', { name: /^add member$/i }).click();
   await expect(m).toBeHidden();
-  await expect(row(admin, designation)).toBeVisible();
+  // The members table is not refreshed after an add and is paginated, so reopen the section and page through it.
+  await expect.poll(async () => (await findCommitteeRow(admin, designation)) !== null, { timeout: 60_000 }).toBe(true);
+}
+
+/** Reopens Committee CMS and pages through the members table (Previous / Next) looking for the designation. */
+async function findCommitteeRow(admin: Page, designation: string) {
+  await adminAt(admin, 'Committee CMS');
+  for (let pageNo = 0; pageNo < 10; pageNo++) {
+    const r = admin.locator('tr', { hasText: designation }).first();
+    if (await r.count()) return r;
+    const next = admin.getByRole('button', { name: /^next$/i }).last();
+    if (!(await next.count()) || (await next.isDisabled())) return null;
+    await next.click();
+    await admin.waitForTimeout(1000);
+  }
+  return null;
 }
 
 export async function removeCommitteeMember(admin: Page, designation: string) {
-  await adminAt(admin, 'Committee CMS');
-  const r = row(admin, designation);
-  if (!(await r.count())) return;
+  const r = await findCommitteeRow(admin, designation);
+  if (!r) return;
   await r.locator('button[title="Remove Member"]').click();
-  await expect(admin.locator('tr', { hasText: designation })).toHaveCount(0);
+  await admin.waitForTimeout(2000);
+  await expect.poll(async () => (await findCommitteeRow(admin, designation)) === null, { timeout: 60_000 }).toBe(true);
 }
 
 /** Designations are rendered upper-case on the public pages, so compare case-insensitively. */

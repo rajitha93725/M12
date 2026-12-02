@@ -1,7 +1,7 @@
 /** News, job listings and committee members: admin publishes, everyone sees it, admin removes it. */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
-import { testName } from '../support/env';
+import { testName, USERS } from '../support/env';
 import { row, statusBadge, adminAt } from '../support/admin';
 import {
   addCommitteeMember, createNews, deleteJob, deleteNews, newsVisibility, pageMentions, postJob,
@@ -76,7 +76,7 @@ test('M12-T015 Committee member: add → shown publicly → remove @visibility',
   const designation = testName('Coordinator');
   const viewers: [string, Page][] = [['anonymous', anon], ['standard', standard], ['premium', premium]];
   try {
-    await addCommitteeMember(admin, 'Premium Member User (garliccollective3@gmail.com)', designation);
+    await addCommitteeMember(admin, USERS.premium.email, designation);
     for (const [name, page] of viewers) {
       for (const path of ['/', '/committee']) expect(await pageMentions(page, path, designation), `${name} ${path}`).toBe(true);
     }

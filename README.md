@@ -39,6 +39,8 @@ Add `--headed` to watch the browser.
   remove the `knownDefect(...)` line. Run `M12_SHOW_KNOWN_DEFECTS=1 npx playwright test -g DEF` to see
   their actual failures.
 - **Registration (M12-T018)** sends a confirmation email to the `M12_REG_EMAIL_TEMPLATE` plus-alias.
+- **Account roles**: role delegation (M12-T016) needs a super admin and a USER-role Standard account; otherwise it
+  skips itself and changes nothing. M12-T001 checks the Standard account's `/admin` access against its actual role.
 - **Premium price period**: the upgrade tests skip themselves when no price period in
   *Admin → Pricing Settings* covers today.
 
@@ -57,4 +59,5 @@ tests/
     06-admin-roles       M12-T016 (role delegation)
     07-pricing           M12-T017 (gateway fee)
     08-registration      M12-T018 (register → approve → delete)
+    09-portal            M12-T020 … T024 (wrong password, public pages, directory, Premium page, sign out)
 ```

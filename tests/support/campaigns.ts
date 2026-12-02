@@ -90,7 +90,7 @@ export async function isListed(page: Page, path: string, title: string): Promise
 export async function startCheckout(page: Page, path: string, size?: string) {
   await visit(page, path);
   if (size) await page.getByRole('button', { name: new RegExp(`^${escapeRegex(size)}$`) }).first().click();
-  await page.getByRole('button', { name: /proceed to gateway|get tickets/i }).first().click();
+  await page.getByRole('button', { name: /proceed to gateway|get (free )?tickets?/i }).first().click();
 }
 
 export { goToSection };

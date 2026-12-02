@@ -68,18 +68,19 @@ test('M12-T002 Members-only ticket (free for Premium): visibility per tier @visi
     await expect(standard.getByText(/free for Premium members/i)).toBeVisible();
     await expect(standard.getByRole('button', { name: /proceed to gateway/i })).toBeVisible();
   });
-  await test.step('Premium: listed and free ("Premium Member Benefit" + Get Tickets)', async () => {
+  await test.step('Premium: listed and free ("Premium Member Benefit" + Get Free Ticket)', async () => {
     expect(await isListed(premium, '/portal/campaigns', C.membersTicket.title)).toBe(true);
     await visit(premium, paths.membersTicket);
     await expect(premium.getByText(/Premium Member Benefit/i)).toBeVisible();
-    await expect(premium.getByRole('button', { name: /get tickets/i })).toBeVisible();
+    await expect(premium.getByRole('button', { name: /get (free )?tickets?/i })).toBeVisible();
   });
 });
 
 test('M12-T003 Premium free enrollment → admin roster & ledger @payments', async ({ premium, admin }) => {
   const before = await portalCounters(premium);
   await startCheckout(premium, paths.membersTicket);
-  await premium.waitForURL(/freeEnrollment=success/, { timeout: 60_000 });
+  // Older builds return to ?freeEnrollment=success&inv=…; any return to the portal with an M12-FR invoice counts.
+  await premium.waitForURL(/freeEnrollment=success|[?&]inv=M12-FR/, { timeout: 60_000 });
   invoices.freeEnrollment = new URL(premium.url()).searchParams.get('inv')!;
   expect(invoices.freeEnrollment).toMatch(/^M12-FR/);
 

@@ -5,7 +5,7 @@
 | Application | 2012 Mahindians (M12) website, member portal and admin workspace |
 | Environment | `https://test.2012mahindians.org` (public site, `/portal` member portal, `/admin/dashboard` admin) |
 | Payment gateway | PAYable IPG **sandbox** (MPGS hosted fields + ACS 3-D Secure emulator) |
-| Execution date | 15 Nov 2026 |
+| Execution date | 15 Nov 2026 (baseline) · re-run 2 Dec 2026 on `test.` and `www.` (see §2.1) |
 | Execution method | Scripted browser runs (Playwright + Chromium, headless) against the live test site, verified from every viewer's side |
 | Focus | How **admin actions show up for Standard and Premium members** (and anonymous visitors), plus payment flows |
 | Out of scope (by request) | QR scanning / gate check-in, creating new user roles |
@@ -25,6 +25,18 @@
 | **TEMP** | garliccollective2+m12reg@gmail.com | created during M12-T018 | **deleted** (profile + auth account) |
 
 Passwords are shared with the team separately and are not stored in this file.
+
+**Accounts from 2 Dec 2026** (same on `test.` and `www.`; garliccollective1 can no longer sign in on the test site):
+
+| Alias | Account | Role / Tier |
+|---|---|---|
+| **ADMIN** | garliccollective2@gmail.com ("Admin User") | ADMIN (not super admin: no *Admin Roles* section) |
+| **PREM** | garliccollective3@gmail.com ("Premium User") | USER / PREMIUM |
+| **STD** | rajitha93725@gmail.com ("Rajitha Weerasooriya") | **ADMIN** / STANDARD (see OBS-08) |
+
+Because ADMIN is not a super admin and STD already holds the ADMIN role, M12-T016/T016b are skipped automatically
+and M12-T001 checks STD's `/admin` access against its actual role. A USER-role Standard account is needed to cover
+the "Standard member is bounced from /admin" rule.
 
 ### 1.2 PAYable sandbox test cards (from *PAYable IPG Sandbox Testing Document v1.3*)
 
@@ -66,6 +78,37 @@ All data created by the suite is prefixed **`M12 TEST`** and deleted at the end 
 | M12-T019 | **Delete campaign that has purchases**: ledger & member history integrity | Admin / Finance | ❌ Fail (DEF-01) |
 
 **Totals:** 19 flows · 14 Pass · 3 Pass with defect · 1 Fail · 1 Partially blocked · **5 defects / observations logged** (§5)
+
+### 2.1 Re-run 2 Dec 2026 (new accounts, scripts updated)
+
+Accounts: ADMIN garliccollective2 (admin, not super admin) · PREM garliccollective3 · STD rajitha93725 (ADMIN role, Standard tier).
+The site had changed since 15 Nov (button labels, payment return URL, registration message, committee table paging), so the
+scripts were updated (see "Script fix") and five new cases were added (M12-T020 – T024).
+
+| ID | `www.` 2 Dec (no payments, old scripts) | `test.` 2 Dec (updated scripts) | Script fix / note |
+|---|---|---|---|
+| M12-T001 | ❌ STD reached `/admin` | ✅ Pass | Check `/admin` against the account's role; menu without *Admin Roles* for a non-super admin (OBS-08) |
+| M12-T002 | ❌ "Get Tickets" not found | ✅ Pass | Button is now **"Get Free Ticket"** |
+| M12-T003 | n/a (payment) | ✅ Pass | Same rename; return URL is `/portal?inv=M12-FR…` |
+| M12-T004 – T006 | n/a (payment) | ✅ Pass | |
+| M12-T007, T008 | ⏭ blocked by T002 | ✅ Pass | |
+| M12-T009 | n/a (payment) | ⛔ Not run: sandbox outage | Success is now read from the **"Payment Successful!"** dialog (return URL is `/portal?inv=…&statusIndicator=…`). Passed functionally in the morning run (`M12-M156433924-868` SUCCESS) |
+| M12-T010 | n/a (payment) | ⛔ Declined ✅ · Expired ✅ · 3DS-rejected blocked | Card fields are re-typed when a hosted field stays empty. The Mastercard 3-D Secure emulator returned **"Internal Error"**, then the site reported *"Unable to connect to the payment gateway"* (ENV-01) |
+| M12-T010b (DEF-03) | n/a | ⏭ Skipped (no 3DS invoice) | Morning run: still INITIATED (`M12-M156329430-346`), defect open |
+| M12-T011 | ✅ Pass | ⏭ Not run (blocked by T010 / ENV-01) | |
+| M12-T012, T013, T014 | ✅ Pass | ✅ Pass | |
+| M12-T013b (DEF-02) | ⚠️ defect still open | ⚠️ defect still open | |
+| M12-T015 | ❌ dropdown label | ✅ Pass | Member picked by e-mail; table is paginated and not refreshed after *Add*, so the script reopens the section and pages with *Next* |
+| M12-T016 / T016b | ❌ no *Admin Roles* | ⏭ Skipped | Needs a super admin and a USER-role Standard account; skips without touching roles |
+| M12-T017 | ⏭ skipped (live site) | ✅ Pass | |
+| M12-T018 | ✅ Pass | ✅ Pass | Message is now **"Account created! We've sent a verification link…"** |
+| M12-T019a | ⏭ blocked | ✅ Pass | |
+| M12-T019b (DEF-01) | ⏭ blocked | ⚠️ defect still open | Ledger shows the 4 campaign purchases as MEMBERSHIP after deletion |
+| M12-T020 – T024 (new) | n/a | ✅ Pass (5/5) | Wrong password, public vs member pages, directory search, Premium page, sign out |
+
+**Totals on `test.` (updated scripts), 28 cases:** **20 Pass** · 2 known defects still open (T013b DEF-02, T019b DEF-01) ·
+4 not run / blocked by the payment sandbox outage (T009, T010, T010b, T011; ENV-01) · 2 skipped (T016, T016b: no super admin).
+Playwright's own "passed" count is higher because it also counts the 3 sign-in setup steps and known-defect tests that fail as expected.
 
 ---
 
@@ -116,7 +159,7 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 | 1 | ADMIN → **Campaigns CMS → New Campaign**: Title `M12 TEST Members Ticket`, Type *Ticket Pass*, Price 100, Visibility **MEMBERS ONLY**, tick **Free for Active Premium Members** + *Generate Digital QR Ticket*, Event 2026-12-20, Window 2026-11-01 → 2026-12-19 → *Publish Campaign* | Row appears: TICKET · LKR 100 · MEMBERS_ONLY · ACTIVE | ✅ |
 | 2 | ANON opens home page and the campaign URL | Not listed; URL → 404 | ✅ |
 | 3 | STD opens Portal → Initiatives → campaign | Listed; Pass Price 100 + 2.6% fee = **LKR 102.60**; upsell text "free for Premium members"; button *Proceed to Gateway* | ✅ |
-| 4 | PREM opens the same campaign | "**FREE — Premium Member Benefit**"; button *Get Tickets* | ✅ |
+| 4 | PREM opens the same campaign | "**FREE — Premium Member Benefit**"; button *Get Free Ticket* (was *Get Tickets* before Dec 2026) | ✅ |
 
 **Note:** The "Free for Active Premium Members" option only appears when Visibility = MEMBERS ONLY (see OBS-05).
 **Status:** ✅ Pass
@@ -126,7 +169,7 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 ### M12-T003: Premium free enrollment → admin roster & ledger
 | # | Step | Expected | Actual |
 |---|---|---|---|
-| 1 | PREM → `M12 TEST Members Ticket` → **Get Tickets** | No gateway; redirect `/portal?freeEnrollment=success&inv=…` | ✅ `inv=M12-FR758737780-745` |
+| 1 | PREM → `M12 TEST Members Ticket` → **Get Free Ticket** | No gateway; back on `/portal` with an `inv=M12-FR…` invoice | ✅ `inv=M12-FR758737780-745` |
 | 2 | PREM portal counters | PASSES +1 | ✅ |
 | 3 | ADMIN → Campaigns CMS → *View Purchases / Enrollments* | 1 order, LKR 0, member tagged **FREE • PREMIUM** | ✅ |
 | 4 | ADMIN → Financial Ledger, search invoice | TICKET · LKR 0.00 · SUCCESS | ✅ |
@@ -203,7 +246,7 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 |---|---|---|---|
 | 1 | STD → **Tiers** (`/membership`) | Current plan "Standard Member · LKR 0 lifetime"; Premium card LKR 5,000/yr; "*Includes 2.6% Payable gateway fee (+LKR 130.00)*" | ✅ |
 | 2 | Click **Upgrade to Premium (LKR 5,000/yr)** | PAYable page: "M12 Premium Annual Membership", **LKR 5,130.00** | ✅ |
-| 3 | **Visa** 4508750015741019 · 01/39 · 100 → *Pay Now* → ACS `(Y)` → Submit | Redirect `/portal?payment=success&inv=…` | ✅ `M12-M757835033-238` |
+| 3 | **Visa** 4508750015741019 · 01/39 · 100 → *Pay Now* → ACS `(Y)` → Submit | Back on `/portal?inv=…&statusIndicator=…` with a **"Payment Successful!"** dialog (older builds: `/portal?payment=success&inv=…`) | ✅ `M12-M757835033-238` |
 | 4 | STD portal | Status **PREMIUM ACTIVE … through Nov 15, 2027** | ✅ |
 | 5 | STD `/membership` | "Your Premium M12 Membership", 9 Premium privileges, "Renewal not yet open" | ✅ |
 | 6 | STD opens members-only free-for-Premium event | "FREE — Premium Member Benefit" | ✅ |
@@ -279,7 +322,7 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 ### M12-T015: Committee member lifecycle
 | # | Step | Expected | Actual |
 |---|---|---|---|
-| 1 | ADMIN → **Committee CMS → Add Committee Member**: Term '26-'27, quick-pick *Premium Member User*, Role `M12 TEST Coordinator`, Order 99 → *Add Member* | Row added | ✅ |
+| 1 | ADMIN → **Committee CMS → Add Committee Member**: Term '26-'27, quick-pick the PREM account (entry "<name> (garliccollective3@gmail.com)"; the automation picks it by email), Role `M12 TEST Coordinator`, Order 99 → *Add Member* | Row added | ✅ |
 | 2 | ANON / STD / PREM → home *Executive Committee* and `/committee` | Shown in "Executive Roster (5 members)" | ✅ |
 | 3 | ADMIN → *Remove Member* → confirm | Removed for all viewers | ✅ |
 
@@ -325,6 +368,46 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 
 ---
 
+### M12-T020: Wrong password is rejected
+| # | Step | Expected |
+|---|---|---|
+| 1 | ANON → `/login` → PREM email + wrong password → *Access Portal* | "Invalid login credentials"; stays on `/login` |
+| 2 | ANON opens `/portal` | Redirect to `/login?redirect=…` (no session was created) |
+
+---
+
+### M12-T021: Public pages vs member-only pages (anonymous)
+| # | Step | Expected |
+|---|---|---|
+| 1 | ANON opens `/`, `/committee`, `/jobs`, `/membership` | Page loads, no 404, no login redirect |
+| 2 | ANON opens `/directory`, `/portal/docs`, `/portal/campaigns`, `/portal/jobs` | Redirect to `/login?redirect=<path>` |
+
+---
+
+### M12-T022: Member directory search
+| # | Step | Expected |
+|---|---|---|
+| 1 | STD → **Directory** → search the PREM member's name ("Premium User") → *Search* | "Showing 1 of N members"; PREM card shown |
+| 2 | Search a keyword nobody has (`zzqq-no-such-member`) | "Showing 0 of N members · No members found" |
+
+---
+
+### M12-T023: Premium member's membership page
+| # | Step | Expected |
+|---|---|---|
+| 1 | PREM → **Tiers** (`/membership`) | "Your Premium M12 Membership", "active through <date>"; **no** *Upgrade to Premium* button |
+
+---
+
+### M12-T024: Sign out ends the session
+| # | Step | Expected |
+|---|---|---|
+| 1 | Sign in as PREM → user menu → **Sign Out** | Back on the home page |
+| 2 | Open `/portal` in the same browser | Redirect to `/login?redirect=…` |
+| 3 | (clean-up) Sign in again and save the session for later tests | n/a, see OBS-07 |
+
+---
+
 ### M12-T019: Delete a campaign that already has purchases (integrity)
 | # | Step | Expected | Actual |
 |---|---|---|---|
@@ -347,6 +430,9 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 | **DEF-04** | Medium (least privilege) | Admin promotion pre-selects extra roles | Selecting a member in *Admin Roles* pre-ticks **Membership Administrator** and **Campaigns & Events Admin**. An admin who means to grant only *Editorial* grants three roles. | Start with all roles unticked. |
 | **OBS-05** | Low (content / config) | Premium benefit text vs. actual pricing | `/membership` promises "Free entry to the Timeless 12 – Annual Get Together", but the public **Timeless Twelve 2026** event charges Premium LKR 5,130. "Free for Active Premium Members" is only available for MEMBERS ONLY campaigns. | Make the main event members-only with the free flag, or allow the free-for-Premium flag on public campaigns. |
 | **OBS-06** | Low (UX) | Registration has no progress feedback | *Register Account* showed only a spinner for more than 9 s; the success message appeared after ~10–30 s. | Show progress text or a timeout message. |
+| **OBS-07** | Low (UX / session) | *Sign Out* ends the account's sessions on every device | Signing PREM out in one browser also logged out a separate, already signed-in browser (2 Dec 2026). Likely Supabase `signOut()` with the default global scope. | Use `signOut({ scope: 'local' })` unless a "sign out everywhere" action is intended. |
+| **ENV-01** | n/a (environment) | Payment sandbox outage, 2 Dec 2026 ~14:40 | Mastercard 3-D Secure emulator (`mtf.gateway.mastercard.com/acs/…`) returned "Internal Error"; minutes later the site showed *"Unable to connect to the payment gateway at this moment"* on *Upgrade to Premium*. Not an M12 defect. | Re-run `npx playwright test tests/specs/03-membership.spec.ts` when the sandbox is back. |
+| **OBS-08** | Info (test data) | The "Standard member" account holds the ADMIN role | rajitha93725@gmail.com shows `ADMIN · STANDARD` in Member Directory and opens the full Admin Workspace on `test.` and `www.`. This is consistent with its role, not an access-control bug, but it means no USER-role Standard account is available for M12-T001 / T016. | Provide a USER-role Standard test account. |
 
 ---
 
@@ -366,6 +452,23 @@ What each viewer saw after an admin action. "404" means the direct URL returned 
 | STD admin role (granted in T016) | **Revoked** | Admin accounts back to 4; `/admin` redirects to `/portal` |
 | Gateway fee (changed in T017) | Restored to **2.6%** | Pricing Settings = 2.6 |
 | PREM | Never changed | PREMIUM, exp 11/15/2027 |
+
+### 6.1b Cleanup on 2 Dec 2026 (verified after every run)
+All `M12 TEST … <run id>` records were deleted and a scan of every admin section and public page found none left:
+4 campaigns per run (Members Ticket, Public Ticket, Merch, Patronage), news article (+ "(Edited)"), job `QA Engineer`,
+committee member `Coordinator`, documents `Constitution v1.0 / v2.0 / Storage Check`, temporary registrant
+`garliccollective2+m12reg-<run id>@gmail.com`. STD ends as **ADMIN · STANDARD**; the gateway fee was restored by M12-T017.
+Storage files of deleted documents stay downloadable (DEF-02).
+
+Ledger rows added on `test.` on 2 Dec 2026 (sandbox, permanent):
+- Campaign purchases from M12-T003 – T006, relabelled MEMBERSHIP after deletion (DEF-01): `M12-FR200215701-996` (PREM, free),
+  `M12-M200265490-852` (STD), `M12-M200356696-979` (PREM), `M12-M200456620-132` (STD), all SUCCESS.
+- Premium upgrade (STD): `M12-M156433924-868` SUCCESS (tier set back to Standard afterwards).
+- Failed upgrades (STD), FAILED: `M12-M156219748-612`, `M12-M156282000-209`, `M12-M200726787-924`, `M12-M202348432-850`,
+  `M12-M202785488-783`, `M12-M202954153-288`, `M12-M203012549-595`.
+- Upgrade attempts left INITIATED (STD, DEF-03 / interrupted by ENV-01): `M12-M156329430-346`, `M12-M200780097-544`,
+  `M12-M201873199-438`, `M12-M202409987-118`, `M12-M202464394-399`, `M12-M202728264-643`, `M12-M202832603-913`,
+  `M12-M203059568-752`.
 
 ### 6.2 Residual data that cannot be removed from the UI (sandbox only, no real money)
 - **Ledger rows** for test payments stay as an audit trail. STD: 3 SUCCESS, 2 FAILED, 8 INITIATED. PREM: 2 SUCCESS, 8 INITIATED.
@@ -391,6 +494,7 @@ Every flow above is automated under `tests/` (see [README.md](README.md) for set
 | M12-T016 | Role delegation · T016b default roles (**DEF-04**, known defect) | `tests/specs/06-admin-roles.spec.ts` |
 | M12-T017 | Gateway fee | `tests/specs/07-pricing.spec.ts` |
 | M12-T018 | Registration → approval → delete (asserts "Email not confirmed" before confirmation) | `tests/specs/08-registration.spec.ts` |
+| M12-T020 – T024 | Wrong password, public vs member pages, directory search, Premium membership page, sign out | `tests/specs/09-portal.spec.ts` |
 
 Known-defect tests are expected to fail while the defect is open. When a fix lands, the run reports them as unexpectedly passing.
 

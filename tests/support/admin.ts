@@ -37,6 +37,12 @@ export async function adminAt(page: Page, name: AdminSection) {
   await goToSection(page, name);
 }
 
+/** Only super admins get the "Admin Roles" section (role delegation). */
+export async function isSuperAdmin(page: Page): Promise<boolean> {
+  await openAdmin(page);
+  return sectionButton(page, 'Admin Roles').isVisible().catch(() => false);
+}
+
 /** Visible menu entries of the admin sidebar. */
 export async function adminMenu(page: Page): Promise<string[]> {
   const found: string[] = [];

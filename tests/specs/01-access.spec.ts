@@ -1,6 +1,7 @@
 import { test, expect } from '../support/fixtures';
-import { ADMIN_SECTIONS, adminMenu, openAdmin } from '../support/admin';
-import { membershipStatus } from '../support/members';
+import { ADMIN_SECTIONS, adminMenu, isSuperAdmin, openAdmin } from '../support/admin';
+import { USERS } from '../support/env';
+import { memberRole, membershipStatus } from '../support/members';
 import { visit } from '../support/ui';
 
 test.describe('Access control', () => {
@@ -12,10 +13,21 @@ test.describe('Access control', () => {
       }
     });
 
-    await test.step('Standard member: portal shows Standard tier, /admin bounces to /portal', async () => {
+    // The /admin rule depends on the account's ROLE (USER vs ADMIN), not its tier, so read it from the directory.
+    // A Standard-tier account that also holds the ADMIN role is expected to reach the admin workspace.
+    const standardRole = await memberRole(admin, USERS.standard.email);
+    await test.step(`Standard member (${standardRole}): portal shows Standard tier, /admin access matches the role`, async () => {
       expect(await membershipStatus(standard)).toContain('LIFETIME ACTIVE');
       await visit(standard, '/admin/dashboard', 6000);
-      await expect(standard).toHaveURL(/\/portal$/);
+      if (standardRole === 'USER') {
+        await expect(standard).toHaveURL(/\/portal$/);
+      } else {
+        test.info().annotations.push({
+          type: 'note',
+          description: `${USERS.standard.email} has the ${standardRole} role, so the "USER is bounced from /admin" check needs an account with role USER.`,
+        });
+        await expect(standard).toHaveURL(/\/admin\/dashboard/);
+      }
     });
 
     await test.step('Premium member: portal shows Premium tier, /admin bounces to /portal', async () => {
@@ -24,9 +36,11 @@ test.describe('Access control', () => {
       await expect(premium).toHaveURL(/\/portal$/);
     });
 
-    await test.step('Super admin sees the full admin menu', async () => {
+    await test.step('Admin sees the admin menu for its level (only super admins get Admin Roles)', async () => {
+      const superAdmin = await isSuperAdmin(admin);
       await openAdmin(admin);
-      expect(await adminMenu(admin)).toEqual([...ADMIN_SECTIONS]);
+      const expected = ADMIN_SECTIONS.filter((s) => superAdmin || s !== 'Admin Roles');
+      expect(await adminMenu(admin)).toEqual(expected);
     });
   });
 });

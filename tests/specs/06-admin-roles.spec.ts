@@ -2,8 +2,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect, openAs, knownDefect } from '../support/fixtures';
 import { USERS, testName } from '../support/env';
-import { adminAt, adminMenu, modal, openAdmin } from '../support/admin';
-import { directoryRow } from '../support/members';
+import { adminAt, adminMenu, isSuperAdmin, modal, openAdmin } from '../support/admin';
+import { directoryRow, memberRole } from '../support/members';
 import { createNews, deleteNews, newsVisibility } from '../support/content';
 import { checkboxFor, setCheckbox, visit } from '../support/ui';
 
@@ -35,7 +35,26 @@ async function revokeAdmin(admin: Page, email: string) {
   await admin.waitForTimeout(3000);
 }
 
+/**
+ * Role delegation needs a SUPER ADMIN (only they see "Admin Roles") and a Standard account whose role is USER.
+ * Otherwise every test here is skipped and afterAll changes nothing, so an account that is a real admin
+ * is never revoked by the clean-up.
+ */
+let skipReason = '';
+
+test.beforeAll(async ({ browser }) => {
+  const admin = await openAs(browser, 'admin');
+  if (!(await isSuperAdmin(admin))) skipReason = `${USERS.admin.email} is not a super admin (no "Admin Roles" section)`;
+  else if ((await memberRole(admin, STD)) !== 'USER') skipReason = `${STD} already holds an admin role; needs a USER-role Standard account`;
+  await admin.context().close();
+});
+
+test.beforeEach(() => {
+  test.skip(!!skipReason, skipReason);
+});
+
 test.afterAll(async ({ browser }) => {
+  if (skipReason) return;
   const admin = await openAs(browser, 'admin');
   if (!/ USER /.test(await directoryRow(admin, STD))) await revokeAdmin(admin, STD);
   expect(await directoryRow(admin, STD)).toMatch(/ USER STANDARD/);

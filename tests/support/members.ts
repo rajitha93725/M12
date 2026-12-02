@@ -12,6 +12,15 @@ export async function directoryRow(admin: Page, email: string): Promise<string> 
   return rowText(r);
 }
 
+export type Role = 'SUPER ADMIN' | 'ADMIN' | 'USER';
+
+/** Account role shown in the Member Directory row (USER, ADMIN or SUPER ADMIN). */
+export async function memberRole(admin: Page, email: string): Promise<Role> {
+  const role = (await directoryRow(admin, email)).match(/\b(SUPER ADMIN|ADMIN|USER)\s+(?:STANDARD|PREMIUM|NONE)\b/)?.[1];
+  if (!role) throw new Error(`No role found in the directory row of ${email}`);
+  return role as Role;
+}
+
 /** Admin → Member Directory → Change Membership Tier. */
 export async function setTier(admin: Page, email: string, tier: Tier, premiumExpiry?: string) {
   await adminAt(admin, 'Member Directory');

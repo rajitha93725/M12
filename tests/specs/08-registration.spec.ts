@@ -36,7 +36,8 @@ test('M12-T018 Registration → admin approval → Standard tier; account remove
       await anon.locator('#email').pressSequentially(EMAIL);
       await anon.locator('#password').pressSequentially(PASSWORD);
       await anon.getByRole('button', { name: /register account/i }).click();
-      await expect(anon.getByText(/Registration initiated/i)).toBeVisible({ timeout: 90_000 });
+      // Older builds: "Registration initiated! …pending verification". Dec 2026: "Account created! We've sent a verification link…".
+      await expect(anon.getByText(/Registration initiated|Account created/i).first()).toBeVisible({ timeout: 90_000 });
     });
 
     await test.step('Admin sees the pending application and approves it', async () => {
